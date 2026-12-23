@@ -1,0 +1,1114 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PocketCam — Ad-Free WebRTC IP Camera</title>
+<style>
+  :root {
+    --bg: #0c0e12;
+    --surface: #151921;
+    --surface-2: #1c222d;
+    --border: #2a3140;
+    --text: #eef1f6;
+    --muted: #93a0b4;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --radius: 14px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    line-height: 1.5;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #2563eb, #0ea5e9);
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  .brand h1 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .brand p {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.2s;
+  }
+
+  .dot.live { background: var(--ok); box-shadow: 0 0 8px rgba(34, 197, 94, 0.7); }
+  .dot.wait { background: var(--warn); }
+  .dot.err { background: var(--danger); }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 5px;
+    border-radius: 12px;
+  }
+
+  .tab {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    padding: 10px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .tab.active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .tab:hover:not(.active) {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .banner {
+    display: none;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fde68a;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 0.84rem;
+  }
+
+  .banner.show { display: block; }
+  .banner strong { color: #fff; }
+
+  .panel { display: none; flex-direction: column; gap: 14px; }
+  .panel.active { display: flex; }
+
+  .video-card {
+    position: relative;
+    background: #050608;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+    display: block;
+  }
+
+  video.mirrored { transform: scaleX(-1); }
+
+  .video-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--muted);
+    text-align: center;
+    padding: 20px;
+    pointer-events: none;
+    font-size: 0.9rem;
+  }
+
+  .video-placeholder.hidden { display: none; }
+
+  .hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .hud-badge {
+    background: rgba(12, 14, 18, 0.78);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255,255,255,0.12);
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .card-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-sub {
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .controls-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  button, select {
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 10px 14px;
+    min-height: 42px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+  }
+
+  button:hover:not(:disabled), select:hover:not(:disabled) {
+    border-color: #46536b;
+    background: #242c3a;
+  }
+
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+
+  button.danger {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+  }
+  button.danger:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.28);
+  }
+
+  button.active-toggle {
+    background: rgba(34, 197, 94, 0.16);
+    border-color: rgba(34, 197, 94, 0.45);
+    color: #86efac;
+  }
+
+  .step-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  @media (max-width: 720px) {
+    .step-grid { grid-template-columns: 1fr; }
+    .app { padding: 12px; }
+  }
+
+  .step-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .step-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .step-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.72rem;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 82px;
+    resize: vertical;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.74rem;
+    padding: 8px 10px;
+    word-break: break-all;
+  }
+
+  textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  label.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--muted);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  label.check input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%) translateY(20px);
+    background: #1f2937;
+    border: 1px solid #374151;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 99;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    max-width: calc(100vw - 32px);
+    text-align: center;
+  }
+
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  footer {
+    font-size: 0.76rem;
+    color: var(--muted);
+    text-align: center;
+    padding: 4px 0 8px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M23 7l-7 5 7 5V7z"/>
+          <rect x="1" y="5" width="15" height="14" rx="2"/>
+        </svg>
+      </div>
+      <div>
+        <h1>PocketCam</h1>
+        <p>Zero-ad peer-to-peer WebRTC camera streamer</p>
+      </div>
+    </div>
+    <div class="status-pill" id="statusPill">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Idle</span>
+    </div>
+  </header>
+
+  <div class="banner" id="contextBanner">
+    <strong>Camera note:</strong> Mobile browsers only allow camera access on <code>https://</code> or <code>http://localhost</code>. Host this single file on any HTTPS static host (or serve locally via localhost) when opening on your Android phone.
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" id="tabCamera" role="tab" aria-selected="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Camera (Phone)
+    </button>
+    <button class="tab" id="tabViewer" role="tab" aria-selected="false">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      Viewer (PC / Screen)
+    </button>
+  </div>
+
+  <!-- CAMERA PANEL -->
+  <section class="panel active" id="panelCamera" aria-labelledby="tabCamera">
+    <div class="video-card">
+      <video id="localVideo" autoplay playsinline muted></video>
+      <div class="video-placeholder" id="localPlaceholder">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        <span>Tap <strong>Start Camera</strong> below to begin preview</span>
+      </div>
+      <div class="hud">
+        <span class="hud-badge" id="localResBadge">Off</span>
+        <span class="hud-badge" id="localConnBadge">No viewer</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-between">
+        <div>
+          <div class="card-title">Camera Controls</div>
+          <div class="card-sub">Switch lens, resolution, audio, or keep the Android screen awake.</div>
+        </div>
+        <select id="resolutionSelect" aria-label="Resolution">
+          <option value="640x480">480p (Low bandwidth)</option>
+          <option value="1280x720" selected>720p HD</option>
+          <option value="1920x1080">1080p Full HD</option>
+        </select>
+      </div>
+      <div class="controls-grid">
+        <button class="primary" id="btnStartCam">Start Camera</button>
+        <button id="btnFlipCam" disabled>Flip Camera</button>
+        <button id="btnMuteMic" disabled>Mic: On</button>
+        <button id="btnTorch" disabled>Torch: Off</button>
+        <button id="btnMirror" disabled>Mirror</button>
+        <button id="btnWakeLock" disabled>Keep Awake: Off</button>
+        <button class="danger" id="btnStopCam" disabled>Stop</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-between">
+        <div>
+          <div class="card-title">Direct Wi-Fi Stream Pairing</div>
+          <div class="card-sub">No server or login required — copy two short codes once to connect.</div>
+        </div>
+        <label class="check">
+          <input type="checkbox" id="useStunCam">
+          Use STUN (outside LAN)
+        </label>
+      </div>
+      <div class="step-grid">
+        <div class="step-box">
+          <div class="step-label"><span class="step-num">1</span>Create Offer Code</div>
+          <div class="controls-grid">
+            <button class="primary" id="btnCreateOffer" disabled>Generate Offer</button>
+            <button id="btnCopyOffer" disabled>Copy Offer</button>
+          </div>
+          <textarea id="offerOut" readonly placeholder="Your camera offer code will appear here..."></textarea>
+        </div>
+        <div class="step-box">
+          <div class="step-label"><span class="step-num">2</span>Paste Viewer Answer Code</div>
+          <div class="controls-grid">
+            <button id="btnPasteAnswer" disabled>Paste</button>
+            <button class="primary" id="btnAcceptAnswer" disabled>Connect Viewer</button>
+          </div>
+          <textarea id="answerIn" placeholder="Paste the answer code generated by your Viewer tab..."></textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEWER PANEL -->
+  <section class="panel" id="panelViewer" aria-labelledby="tabViewer">
+    <div class="video-card" id="remoteContainer">
+      <video id="remoteVideo" autoplay playsinline></video>
+      <div class="video-placeholder" id="remotePlaceholder">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        <span>Paste the phone's <strong>Offer Code</strong> below to watch live</span>
+      </div>
+      <div class="hud">
+        <span class="hud-badge" id="remoteResBadge">Waiting</span>
+        <span class="hud-badge" id="remoteFpsBadge">— fps</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-between">
+        <div>
+          <div class="card-title">Viewer Pairing</div>
+          <div class="card-sub">Paste the Camera's Offer Code, then send the generated Answer Code back.</div>
+        </div>
+        <label class="check">
+          <input type="checkbox" id="useStunViewer">
+          Use STUN (outside LAN)
+        </label>
+      </div>
+      <div class="step-grid">
+        <div class="step-box">
+          <div class="step-label"><span class="step-num">1</span>Paste Camera Offer Code</div>
+          <div class="controls-grid">
+            <button id="btnPasteOffer">Paste</button>
+            <button class="primary" id="btnCreateAnswer">Accept &amp; Make Answer</button>
+          </div>
+          <textarea id="offerIn" placeholder="Paste the offer code from your Android phone..."></textarea>
+        </div>
+        <div class="step-box">
+          <div class="step-label"><span class="step-num">2</span>Copy Answer Code to Phone</div>
+          <div class="controls-grid">
+            <button id="btnCopyAnswer" disabled>Copy Answer</button>
+            <button class="danger" id="btnDisconnectViewer" disabled>Disconnect</button>
+          </div>
+          <textarea id="answerOut" readonly placeholder="Answer code will appear here after Step 1..."></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Viewer Tools</div>
+      <div class="controls-grid">
+        <button id="btnRemoteMute" disabled>Audio: On</button>
+        <button id="btnSnapshot" disabled>Save Snapshot (PNG)</button>
+        <button id="btnFullscreen" disabled>Fullscreen</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    100% browser-only · No ads, tracking, or third-party servers · Video streams directly between devices via WebRTC.
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+
+  // State
+  let localStream = null;
+  let facingMode = 'environment';
+  let isMuted = false;
+  let isMirrored = false;
+  let torchOn = false;
+  let wakeLock = null;
+  let camPC = null;
+  let viewerPC = null;
+  let statsTimer = null;
+  let lastFrames = 0;
+  let lastTime = 0;
+
+  // Helpers
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  function setStatus(text, kind) {
+    $('statusText').textContent = text;
+    const dot = $('statusDot');
+    dot.className = 'dot' + (kind ? ' ' + kind : '');
+  }
+
+  function encodeSDP(desc) {
+    return btoa(unescape(encodeURIComponent(JSON.stringify({
+      type: desc.type,
+      sdp: desc.sdp
+    }))));
+  }
+
+  function decodeSDP(code) {
+    const cleaned = code.trim().replace(/\s+/g, '');
+    const json = decodeURIComponent(escape(atob(cleaned)));
+    const obj = JSON.parse(json);
+    if (!obj.type || !obj.sdp) throw new Error('Invalid code');
+    return obj;
+  }
+
+  async function copyText(text) {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Copied to clipboard');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        toast('Copied to clipboard');
+      } catch {
+        toast('Copy failed — select and copy manually');
+      }
+      document.body.removeChild(ta);
+    }
+  }
+
+  async function pasteInto(target) {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text) {
+        target.value = text.trim();
+        toast('Pasted from clipboard');
+      } else {
+        toast('Clipboard is empty');
+      }
+    } catch {
+      target.focus();
+      toast('Tap and hold inside the box to paste');
+    }
+  }
+
+  function waitForIceComplete(pc, timeoutMs = 4000) {
+    if (pc.iceGatheringState === 'complete') return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, timeoutMs);
+      function onState() {
+        if (pc.iceGatheringState === 'complete') {
+          clearTimeout(timer);
+          pc.removeEventListener('icegatheringstatechange', onState);
+          resolve();
+        }
+      }
+      pc.addEventListener('icegatheringstatechange', onState);
+    });
+  }
+
+  function getIceConfig(useStun) {
+    return useStun
+      ? { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+      : { iceServers: [] };
+  }
+
+  // Tabs
+  function switchTab(mode) {
+    const isCam = mode === 'camera';
+    $('tabCamera').classList.toggle('active', isCam);
+    $('tabCamera').setAttribute('aria-selected', String(isCam));
+    $('tabViewer').classList.toggle('active', !isCam);
+    $('tabViewer').setAttribute('aria-selected', String(!isCam));
+    $('panelCamera').classList.toggle('active', isCam);
+    $('panelViewer').classList.toggle('active', !isCam);
+  }
+
+  $('tabCamera').addEventListener('click', () => switchTab('camera'));
+  $('tabViewer').addEventListener('click', () => switchTab('viewer'));
+
+  // Secure context check
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $('contextBanner').classList.add('show');
+  }
+
+  // Camera controls
+  async function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      $('contextBanner').classList.add('show');
+      toast('Camera API unavailable — open over HTTPS or localhost');
+      setStatus('Camera blocked', 'err');
+      return;
+    }
+
+    stopCameraTracksOnly();
+
+    const [w, h] = $('resolutionSelect').value.split('x').map(Number);
+    const constraints = {
+      video: {
+        facingMode: { ideal: facingMode },
+        width: { ideal: w },
+        height: { ideal: h }
+      },
+      audio: true
+    };
+
+    try {
+      localStream = await navigator.mediaDevices.getUserMedia(constraints);
+    } catch {
+      // Fallback without audio if mic is blocked/missing
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ video: constraints.video, audio: false });
+        toast('Started video only (microphone unavailable)');
+      } catch (err) {
+        toast('Could not access camera: ' + (err.message || err.name));
+        setStatus('Camera error', 'err');
+        return;
+      }
+    }
+
+    const vid = $('localVideo');
+    vid.srcObject = localStream;
+    $('localPlaceholder').classList.add('hidden');
+
+    const vTrack = localStream.getVideoTracks()[0];
+    const s = vTrack ? vTrack.getSettings() : {};
+    $('localResBadge').textContent = (s.width && s.height) ? `${s.width}×${s.height}` : 'Live';
+
+    // Update mute state on new audio tracks
+    const aTracks = localStream.getAudioTracks();
+    aTracks.forEach(t => { t.enabled = !isMuted; });
+    $('btnMuteMic').disabled = aTracks.length === 0;
+    $('btnMuteMic').textContent = aTracks.length === 0 ? 'No Mic' : (isMuted ? 'Mic: Muted' : 'Mic: On');
+    $('btnMuteMic').classList.toggle('active-toggle', aTracks.length > 0 && !isMuted);
+
+    // Check torch capability
+    const caps = vTrack && vTrack.getCapabilities ? vTrack.getCapabilities() : {};
+    torchOn = false;
+    $('btnTorch').disabled = !caps.torch;
+    $('btnTorch').textContent = 'Torch: Off';
+    $('btnTorch').classList.remove('active-toggle');
+
+    // Enable controls
+    $('btnFlipCam').disabled = false;
+    $('btnMirror').disabled = false;
+    $('btnWakeLock').disabled = !('wakeLock' in navigator);
+    $('btnStopCam').disabled = false;
+    $('btnCreateOffer').disabled = false;
+
+    // Replace tracks on existing peer connection if active
+    if (camPC) {
+      const senders = camPC.getSenders();
+      if (vTrack) {
+        const vs = senders.find(sn => sn.track && sn.track.kind === 'video');
+        if (vs) vs.replaceTrack(vTrack).catch(() => {});
+      }
+      if (aTracks[0]) {
+        const as = senders.find(sn => sn.track && sn.track.kind === 'audio');
+        if (as) as.replaceTrack(aTracks[0]).catch(() => {});
+      }
+    }
+
+    setStatus('Camera active', 'live');
+  }
+
+  function stopCameraTracksOnly() {
+    if (localStream) {
+      localStream.getTracks().forEach(t => t.stop());
+      localStream = null;
+    }
+  }
+
+  async function stopAllCamera() {
+    if (camPC) {
+      camPC.close();
+      camPC = null;
+    }
+    stopCameraTracksOnly();
+    if (wakeLock) {
+      try { await wakeLock.release(); } catch {}
+      wakeLock = null;
+    }
+    $('localVideo').srcObject = null;
+    $('localPlaceholder').classList.remove('hidden');
+    $('localResBadge').textContent = 'Off';
+    $('localConnBadge').textContent = 'No viewer';
+    $('btnFlipCam').disabled = true;
+    $('btnMuteMic').disabled = true;
+    $('btnTorch').disabled = true;
+    $('btnMirror').disabled = true;
+    $('btnWakeLock').disabled = true;
+    $('btnWakeLock').textContent = 'Keep Awake: Off';
+    $('btnWakeLock').classList.remove('active-toggle');
+    $('btnStopCam').disabled = true;
+    $('btnCreateOffer').disabled = true;
+    $('btnCopyOffer').disabled = true;
+    $('btnPasteAnswer').disabled = true;
+    $('btnAcceptAnswer').disabled = true;
+    $('offerOut').value = '';
+    $('answerIn').value = '';
+    setStatus('Idle', '');
+  }
+
+  $('btnStartCam').addEventListener('click', startCamera);
+  $('btnStopCam').addEventListener('click', stopAllCamera);
+  $('resolutionSelect').addEventListener('change', () => {
+    if (localStream) startCamera();
+  });
+
+  $('btnFlipCam').addEventListener('click', () => {
+    facingMode = facingMode === 'environment' ? 'user' : 'environment';
+    startCamera();
+  });
+
+  $('btnMuteMic').addEventListener('click', () => {
+    if (!localStream) return;
+    isMuted = !isMuted;
+    localStream.getAudioTracks().forEach(t => { t.enabled = !isMuted; });
+    $('btnMuteMic').textContent = isMuted ? 'Mic: Muted' : 'Mic: On';
+    $('btnMuteMic').classList.toggle('active-toggle', !isMuted);
+  });
+
+  $('btnMirror').addEventListener('click', () => {
+    isMirrored = !isMirrored;
+    $('localVideo').classList.toggle('mirrored', isMirrored);
+    $('btnMirror').classList.toggle('active-toggle', isMirrored);
+  });
+
+  $('btnTorch').addEventListener('click', async () => {
+    if (!localStream) return;
+    const vTrack = localStream.getVideoTracks()[0];
+    if (!vTrack) return;
+    torchOn = !torchOn;
+    try {
+      await vTrack.applyConstraints({ advanced: [{ torch: torchOn }] });
+      $('btnTorch').textContent = torchOn ? 'Torch: On' : 'Torch: Off';
+      $('btnTorch').classList.toggle('active-toggle', torchOn);
+    } catch {
+      torchOn = false;
+      toast('Flashlight control not supported on this lens');
+    }
+  });
+
+  $('btnWakeLock').addEventListener('click', async () => {
+    if (!('wakeLock' in navigator)) {
+      toast('Wake Lock is not supported in this browser');
+      return;
+    }
+    if (wakeLock) {
+      try { await wakeLock.release(); } catch {}
+      wakeLock = null;
+      $('btnWakeLock').textContent = 'Keep Awake: Off';
+      $('btnWakeLock').classList.remove('active-toggle');
+    } else {
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => {
+          wakeLock = null;
+          $('btnWakeLock').textContent = 'Keep Awake: Off';
+          $('btnWakeLock').classList.remove('active-toggle');
+        });
+        $('btnWakeLock').textContent = 'Keep Awake: On';
+        $('btnWakeLock').classList.add('active-toggle');
+        toast('Screen will stay awake');
+      } catch {
+        toast('Could not lock screen awake');
+      }
+    }
+  });
+
+  // Camera WebRTC Offer
+  $('btnCreateOffer').addEventListener('click', async () => {
+    if (!localStream) return;
+    if (camPC) { camPC.close(); camPC = null; }
+
+    try {
+      camPC = new RTCPeerConnection(getIceConfig($('useStunCam').checked));
+      localStream.getTracks().forEach(t => camPC.addTrack(t, localStream));
+
+      camPC.onconnectionstatechange = () => {
+        if (!camPC) return;
+        const st = camPC.connectionState;
+        if (st === 'connected') {
+          $('localConnBadge').textContent = 'Streaming live';
+          setStatus('Streaming live', 'live');
+          toast('Viewer connected!');
+        } else if (st === 'connecting') {
+          $('localConnBadge').textContent = 'Connecting...';
+          setStatus('Connecting', 'wait');
+        } else if (st === 'disconnected' || st === 'failed' || st === 'closed') {
+          $('localConnBadge').textContent = 'Disconnected';
+          setStatus('Camera active', 'wait');
+        }
+      };
+
+      setStatus('Creating offer...', 'wait');
+      const offer = await camPC.createOffer();
+      await camPC.setLocalDescription(offer);
+      await waitForIceComplete(camPC);
+
+      $('offerOut').value = encodeSDP(camPC.localDescription);
+      $('btnCopyOffer').disabled = false;
+      $('btnPasteAnswer').disabled = false;
+      $('btnAcceptAnswer').disabled = false;
+      $('localConnBadge').textContent = 'Waiting for answer';
+      setStatus('Ready to pair', 'wait');
+      toast('Offer ready — copy it to your Viewer');
+    } catch (err) {
+      toast('Failed to create offer: ' + (err.message || err.name));
+      setStatus('Error', 'err');
+    }
+  });
+
+  $('btnCopyOffer').addEventListener('click', () => copyText($('offerOut').value));
+  $('btnPasteAnswer').addEventListener('click', () => pasteInto($('answerIn')));
+
+  $('btnAcceptAnswer').addEventListener('click', async () => {
+    if (!camPC) {
+      toast('Generate an Offer Code first');
+      return;
+    }
+    const raw = $('answerIn').value.trim();
+    if (!raw) {
+      toast('Paste the Viewer Answer Code first');
+      return;
+    }
+    try {
+      const desc = decodeSDP(raw);
+      await camPC.setRemoteDescription(new RTCSessionDescription(desc));
+      setStatus('Connecting...', 'wait');
+      toast('Connecting to viewer...');
+    } catch (err) {
+      toast('Invalid answer code: ' + (err.message || err.name));
+    }
+  });
+
+  // Viewer WebRTC Answer
+  $('btnPasteOffer').addEventListener('click', () => pasteInto($('offerIn')));
+  $('btnCopyAnswer').addEventListener('click', () => copyText($('answerOut').value));
+
+  $('btnCreateAnswer').addEventListener('click', async () => {
+    const raw = $('offerIn').value.trim();
+    if (!raw) {
+      toast('Paste the Camera Offer Code first');
+      return;
+    }
+
+    disconnectViewer();
+
+    try {
+      const offerDesc = decodeSDP(raw);
+      viewerPC = new RTCPeerConnection(getIceConfig($('useStunViewer').checked));
+
+      viewerPC.ontrack = (ev) => {
+        const rv = $('remoteVideo');
+        if (rv.srcObject !== ev.streams[0]) {
+          rv.srcObject = ev.streams[0];
+        }
+        $('remotePlaceholder').classList.add('hidden');
+        $('btnRemoteMute').disabled = false;
+        $('btnSnapshot').disabled = false;
+        $('btnFullscreen').disabled = false;
+        startStatsLoop();
+      };
+
+      viewerPC.onconnectionstatechange = () => {
+        if (!viewerPC) return;
+        const st = viewerPC.connectionState;
+        if (st === 'connected') {
+          setStatus('Receiving stream', 'live');
+          toast('Connected to camera!');
+        } else if (st === 'connecting') {
+          setStatus('Connecting...', 'wait');
+        } else if (st === 'disconnected' || st === 'failed' || st === 'closed') {
+          setStatus('Disconnected', 'err');
+        }
+      };
+
+      setStatus('Generating answer...', 'wait');
+      await viewerPC.setRemoteDescription(new RTCSessionDescription(offerDesc));
+      const answer = await viewerPC.createAnswer();
+      await viewerPC.setLocalDescription(answer);
+      await waitForIceComplete(viewerPC);
+
+      $('answerOut').value = encodeSDP(viewerPC.localDescription);
+      $('btnCopyAnswer').disabled = false;
+      $('btnDisconnectViewer').disabled = false;
+      setStatus('Copy answer back', 'wait');
+      toast('Answer ready — copy it back to your Phone');
+    } catch (err) {
+      toast('Invalid offer code: ' + (err.message || err.name));
+      setStatus('Error', 'err');
+    }
+  });
+
+  function startStatsLoop() {
+    clearInterval(statsTimer);
+    lastFrames = 0;
+    lastTime = performance.now();
+    statsTimer = setInterval(async () => {
+      const rv = $('remoteVideo');
+      if (rv.videoWidth && rv.videoHeight) {
+        $('remoteResBadge').textContent = `${rv.videoWidth}×${rv.videoHeight}`;
+      }
+      if (!viewerPC) return;
+      try {
+        const stats = await viewerPC.getStats();
+        stats.forEach(report => {
+          if (report.type === 'inbound-rtp' && report.kind === 'video') {
+            const now = performance.now();
+            const frames = report.framesDecoded || 0;
+            const dt = (now - lastTime) / 1000;
+            if (dt >= 0.8 && frames >= lastFrames) {
+              const fps = Math.round((frames - lastFrames) / dt);
+              $('remoteFpsBadge').textContent = `${fps} fps`;
+              lastFrames = frames;
+              lastTime = now;
+            }
+          }
+        });
+      } catch {}
+    }, 1000);
+  }
+
+  function disconnectViewer() {
+    clearInterval(statsTimer);
+    statsTimer = null;
+    if (viewerPC) {
+      viewerPC.close();
+      viewerPC = null;
+    }
+    $('remoteVideo').srcObject = null;
+    $('remotePlaceholder').classList.remove('hidden');
+    $('remoteResBadge').textContent = 'Waiting';
+    $('remoteFpsBadge').textContent = '— fps';
+    $('btnCopyAnswer').disabled = true;
+    $('btnDisconnectViewer').disabled = true;
+    $('btnRemoteMute').disabled = true;
+    $('btnSnapshot').disabled = true;
+    $('btnFullscreen').disabled = true;
+    $('answerOut').value = '';
+    setStatus('Idle', '');
+  }
+
+  $('btnDisconnectViewer').addEventListener('click', disconnectViewer);
+
+  $('btnRemoteMute').addEventListener('click', () => {
+    const rv = $('remoteVideo');
+    rv.muted = !rv.muted;
+    $('btnRemoteMute').textContent = rv.muted ? 'Audio: Muted' : 'Audio: On';
+    $('btnRemoteMute').classList.toggle('active-toggle', !rv.muted);
+  });
+
+  $('btnSnapshot').addEventListener('click', () => {
+    const rv = $('remoteVideo');
+    if (!rv.videoWidth) {
+      toast('No video frame to capture yet');
+      return;
+    }
+    const c = document.createElement('canvas');
+    c.width = rv.videoWidth;
+    c.height = rv.videoHeight;
+    c.getContext('2d').drawImage(rv, 0, 0);
+    const a = document.createElement('a');
+    a.download = `pocketcam-${Date.now()}.png`;
+    a.href = c.toDataURL('image/png');
+    a.click();
+    toast('Snapshot saved');
+  });
+
+  $('btnFullscreen').addEventListener('click', async () => {
+    const box = $('remoteContainer');
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await box.requestFullscreen();
+      }
+    } catch {
+      toast('Fullscreen unavailable in this view');
+    }
+  });
+})();
+</script>
+</body>
+</html>
+```
