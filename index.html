@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>PocketCam — Ad-Free WebRTC IP Camera</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <style>
   :root {
     --bg: #0c0e12;
@@ -251,6 +252,48 @@
     align-items: center;
   }
 
+  .code-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+
+  .room-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    color: #60a5fa;
+    user-select: all;
+  }
+
+  .code-input {
+    flex: 1;
+    min-width: 170px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding: 10px 14px;
+    min-height: 46px;
+  }
+
+  .code-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
   button, select {
     font: inherit;
     font-size: 0.86rem;
@@ -301,6 +344,29 @@
     color: #86efac;
   }
 
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+  }
+
+  summary {
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--muted);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: '▾'; font-size: 0.9rem; transition: transform 0.15s; }
+  details[open] summary::after { transform: rotate(180deg); }
+  details[open] summary { color: var(--text); margin-bottom: 12px; }
+
   .step-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -310,6 +376,7 @@
   @media (max-width: 720px) {
     .step-grid { grid-template-columns: 1fr; }
     .app { padding: 12px; }
+    .room-code { font-size: 1.45rem; }
   }
 
   .step-box {
@@ -429,7 +496,7 @@
       </div>
       <div>
         <h1>PocketCam</h1>
-        <p>Zero-ad peer-to-peer WebRTC camera streamer</p>
+        <p>Ad-free peer-to-peer WebRTC camera · 6-character pairing</p>
       </div>
     </div>
     <div class="status-pill" id="statusPill">
@@ -439,7 +506,7 @@
   </header>
 
   <div class="banner" id="contextBanner">
-    <strong>Camera note:</strong> Mobile browsers only allow camera access on <code>https://</code> or <code>http://localhost</code>. Host this single file on any HTTPS static host (or serve locally via localhost) when opening on your Android phone.
+    <strong>Camera note:</strong> Mobile browsers only allow camera access on <code>https://</code> or <code>http://localhost</code>. Open this file over HTTPS (for example on a free static host) when running it on your Android phone.
   </div>
 
   <div class="tabs" role="tablist">
@@ -459,11 +526,28 @@
       <video id="localVideo" autoplay playsinline muted></video>
       <div class="video-placeholder" id="localPlaceholder">
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
-        <span>Tap <strong>Start Camera</strong> below to begin preview</span>
+        <span>Tap <strong>Start Camera</strong> to go live and get your 6-character code</span>
       </div>
       <div class="hud">
         <span class="hud-badge" id="localResBadge">Off</span>
-        <span class="hud-badge" id="localConnBadge">No viewer</span>
+        <span class="hud-badge" id="localConnBadge">0 viewers</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-between">
+        <div>
+          <div class="card-title">Easy 6-Character Camera Code</div>
+          <div class="card-sub">Type this short code in the Viewer tab on any PC or browser — video streams directly peer-to-peer.</div>
+        </div>
+      </div>
+      <div class="code-hero">
+        <span class="room-code" id="camRoomCode">------</span>
+        <div class="controls-grid">
+          <button id="btnCopyRoomCode" disabled>Copy Code</button>
+          <button id="btnCopyShareLink" disabled>Copy Link</button>
+          <button id="btnNewRoomCode" disabled>New Code</button>
+        </div>
       </div>
     </div>
 
@@ -490,12 +574,10 @@
       </div>
     </div>
 
-    <div class="card">
-      <div class="row-between">
-        <div>
-          <div class="card-title">Direct Wi-Fi Stream Pairing</div>
-          <div class="card-sub">No server or login required — copy two short codes once to connect.</div>
-        </div>
+    <details>
+      <summary>Offline Manual Pairing (no internet required)</summary>
+      <div class="row-between" style="margin-bottom:10px;">
+        <span class="card-sub">Fallback SDP exchange if PeerJS signaling is unreachable.</span>
         <label class="check">
           <input type="checkbox" id="useStunCam">
           Use STUN (outside LAN)
@@ -519,7 +601,7 @@
           <textarea id="answerIn" placeholder="Paste the answer code generated by your Viewer tab..."></textarea>
         </div>
       </div>
-    </div>
+    </details>
   </section>
 
   <!-- VIEWER PANEL -->
@@ -528,7 +610,7 @@
       <video id="remoteVideo" autoplay playsinline></video>
       <div class="video-placeholder" id="remotePlaceholder">
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-        <span>Paste the phone's <strong>Offer Code</strong> below to watch live</span>
+        <span>Enter the phone's <strong>6-character code</strong> below to watch live</span>
       </div>
       <div class="hud">
         <span class="hud-badge" id="remoteResBadge">Waiting</span>
@@ -537,11 +619,30 @@
     </div>
 
     <div class="card">
-      <div class="row-between">
-        <div>
-          <div class="card-title">Viewer Pairing</div>
-          <div class="card-sub">Paste the Camera's Offer Code, then send the generated Answer Code back.</div>
-        </div>
+      <div>
+        <div class="card-title">Connect with Camera Code</div>
+        <div class="card-sub">Just type the 6 characters shown on your Android phone and hit Connect.</div>
+      </div>
+      <div class="controls-grid">
+        <input class="code-input" id="viewerCodeInput" maxlength="6" placeholder="e.g. K7M9P2" autocomplete="off" spellcheck="false" aria-label="6-character camera code">
+        <button class="primary" id="btnQuickConnect">Connect</button>
+        <button class="danger" id="btnDisconnectViewer" disabled>Disconnect</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Viewer Tools</div>
+      <div class="controls-grid">
+        <button id="btnRemoteMute" disabled>Audio: On</button>
+        <button id="btnSnapshot" disabled>Save Snapshot (PNG)</button>
+        <button id="btnFullscreen" disabled>Fullscreen</button>
+      </div>
+    </div>
+
+    <details>
+      <summary>Offline Manual Pairing (no internet required)</summary>
+      <div class="row-between" style="margin-bottom:10px;">
+        <span class="card-sub">Fallback SDP exchange if PeerJS signaling is unreachable.</span>
         <label class="check">
           <input type="checkbox" id="useStunViewer">
           Use STUN (outside LAN)
@@ -560,25 +661,15 @@
           <div class="step-label"><span class="step-num">2</span>Copy Answer Code to Phone</div>
           <div class="controls-grid">
             <button id="btnCopyAnswer" disabled>Copy Answer</button>
-            <button class="danger" id="btnDisconnectViewer" disabled>Disconnect</button>
           </div>
           <textarea id="answerOut" readonly placeholder="Answer code will appear here after Step 1..."></textarea>
         </div>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Viewer Tools</div>
-      <div class="controls-grid">
-        <button id="btnRemoteMute" disabled>Audio: On</button>
-        <button id="btnSnapshot" disabled>Save Snapshot (PNG)</button>
-        <button id="btnFullscreen" disabled>Fullscreen</button>
-      </div>
-    </div>
+    </details>
   </section>
 
   <footer>
-    100% browser-only · No ads, tracking, or third-party servers · Video streams directly between devices via WebRTC.
+    No ads, accounts, or video servers · Tiny handshake via PeerJS signaling; video streams directly peer-to-peer over WebRTC.
   </footer>
 </div>
 
@@ -589,16 +680,30 @@
   'use strict';
 
   const $ = (id) => document.getElementById(id);
+  const PREFIX = 'pcam-';
+  const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-  // State
+  // Camera state
   let localStream = null;
   let facingMode = 'environment';
   let isMuted = false;
   let isMirrored = false;
   let torchOn = false;
   let wakeLock = null;
+  let camPeer = null;
+  let camCode = '';
+  const activeCalls = new Map();
+
+  // Viewer state
+  let viewerPeer = null;
+  let viewerCall = null;
+  let viewerConn = null;
+
+  // Manual fallback state
   let camPC = null;
   let viewerPC = null;
+
+  // Stats
   let statsTimer = null;
   let lastFrames = 0;
   let lastTime = 0;
@@ -609,28 +714,25 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toast._t);
-    toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2800);
   }
 
   function setStatus(text, kind) {
     $('statusText').textContent = text;
-    const dot = $('statusDot');
-    dot.className = 'dot' + (kind ? ' ' + kind : '');
+    $('statusDot').className = 'dot' + (kind ? ' ' + kind : '');
   }
 
-  function encodeSDP(desc) {
-    return btoa(unescape(encodeURIComponent(JSON.stringify({
-      type: desc.type,
-      sdp: desc.sdp
-    }))));
+  function makeRoomCode() {
+    let out = '';
+    for (let i = 0; i < 6; i++) {
+      out += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+    }
+    return out;
   }
 
-  function decodeSDP(code) {
-    const cleaned = code.trim().replace(/\s+/g, '');
-    const json = decodeURIComponent(escape(atob(cleaned)));
-    const obj = JSON.parse(json);
-    if (!obj.type || !obj.sdp) throw new Error('Invalid code');
-    return obj;
+  function updateViewerCount() {
+    const n = activeCalls.size;
+    $('localConnBadge').textContent = n === 0 ? '0 viewers' : (n === 1 ? '1 viewer live' : `${n} viewers live`);
   }
 
   async function copyText(text) {
@@ -670,27 +772,6 @@
     }
   }
 
-  function waitForIceComplete(pc, timeoutMs = 4000) {
-    if (pc.iceGatheringState === 'complete') return Promise.resolve();
-    return new Promise((resolve) => {
-      const timer = setTimeout(resolve, timeoutMs);
-      function onState() {
-        if (pc.iceGatheringState === 'complete') {
-          clearTimeout(timer);
-          pc.removeEventListener('icegatheringstatechange', onState);
-          resolve();
-        }
-      }
-      pc.addEventListener('icegatheringstatechange', onState);
-    });
-  }
-
-  function getIceConfig(useStun) {
-    return useStun
-      ? { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
-      : { iceServers: [] };
-  }
-
   // Tabs
   function switchTab(mode) {
     const isCam = mode === 'camera';
@@ -705,12 +786,92 @@
   $('tabCamera').addEventListener('click', () => switchTab('camera'));
   $('tabViewer').addEventListener('click', () => switchTab('viewer'));
 
-  // Secure context check
+  // Secure context banner
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     $('contextBanner').classList.add('show');
   }
 
-  // Camera controls
+  // === PEERJS AUTO-PAIRING (CAMERA) ===
+  function destroyCamPeer() {
+    activeCalls.forEach(call => { try { call.close(); } catch {} });
+    activeCalls.clear();
+    updateViewerCount();
+    if (camPeer) {
+      try { camPeer.destroy(); } catch {}
+      camPeer = null;
+    }
+  }
+
+  function startCamSignaling(forceNewCode = false) {
+    if (typeof window.Peer === 'undefined') {
+      toast('Signaling library unavailable — use Offline Manual Pairing below');
+      return;
+    }
+    if (!forceNewCode && camPeer && !camPeer.destroyed) return;
+
+    destroyCamPeer();
+    camCode = makeRoomCode();
+    $('camRoomCode').textContent = '...';
+    $('btnCopyRoomCode').disabled = true;
+    $('btnCopyShareLink').disabled = true;
+    $('btnNewRoomCode').disabled = false;
+    setStatus('Getting code...', 'wait');
+
+    try {
+      camPeer = new Peer(PREFIX + camCode);
+    } catch (err) {
+      toast('Could not start pairing service');
+      $('camRoomCode').textContent = '------';
+      return;
+    }
+
+    camPeer.on('open', () => {
+      $('camRoomCode').textContent = camCode;
+      $('btnCopyRoomCode').disabled = false;
+      $('btnCopyShareLink').disabled = false;
+      setStatus('Ready to watch', 'live');
+      toast(`Camera ready · Code: ${camCode}`);
+    });
+
+    camPeer.on('connection', (conn) => {
+      conn.on('data', (data) => {
+        if (data && data.type === 'watch' && localStream) {
+          const call = camPeer.call(conn.peer, localStream);
+          if (!call) return;
+          activeCalls.set(conn.peer, call);
+          updateViewerCount();
+          setStatus('Streaming live', 'live');
+          toast('Viewer connected!');
+
+          const cleanup = () => {
+            activeCalls.delete(conn.peer);
+            updateViewerCount();
+            if (activeCalls.size === 0 && localStream) setStatus('Ready to watch', 'live');
+          };
+          call.on('close', cleanup);
+          call.on('error', cleanup);
+        }
+      });
+    });
+
+    camPeer.on('error', (err) => {
+      if (err && err.type === 'unavailable-id') {
+        startCamSignaling(true);
+      } else {
+        toast('Pairing error: ' + (err.message || err.type));
+        setStatus('Pairing offline', 'warn');
+      }
+    });
+  }
+
+  $('btnCopyRoomCode').addEventListener('click', () => copyText(camCode));
+  $('btnCopyShareLink').addEventListener('click', () => {
+    const base = window.location.href.split('#')[0].split('?')[0];
+    copyText(`${base}#cam=${camCode}`);
+  });
+  $('btnNewRoomCode').addEventListener('click', () => startCamSignaling(true));
+
+  // === CAMERA HARDWARE CONTROLS ===
   async function startCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       $('contextBanner').classList.add('show');
@@ -734,7 +895,6 @@
     try {
       localStream = await navigator.mediaDevices.getUserMedia(constraints);
     } catch {
-      // Fallback without audio if mic is blocked/missing
       try {
         localStream = await navigator.mediaDevices.getUserMedia({ video: constraints.video, audio: false });
         toast('Started video only (microphone unavailable)');
@@ -750,31 +910,43 @@
     $('localPlaceholder').classList.add('hidden');
 
     const vTrack = localStream.getVideoTracks()[0];
-    const s = vTrack ? vTrack.getSettings() : {};
+    const s = vTrack && vTrack.getSettings ? vTrack.getSettings() : {};
     $('localResBadge').textContent = (s.width && s.height) ? `${s.width}×${s.height}` : 'Live';
 
-    // Update mute state on new audio tracks
     const aTracks = localStream.getAudioTracks();
     aTracks.forEach(t => { t.enabled = !isMuted; });
     $('btnMuteMic').disabled = aTracks.length === 0;
     $('btnMuteMic').textContent = aTracks.length === 0 ? 'No Mic' : (isMuted ? 'Mic: Muted' : 'Mic: On');
     $('btnMuteMic').classList.toggle('active-toggle', aTracks.length > 0 && !isMuted);
 
-    // Check torch capability
     const caps = vTrack && vTrack.getCapabilities ? vTrack.getCapabilities() : {};
     torchOn = false;
     $('btnTorch').disabled = !caps.torch;
     $('btnTorch').textContent = 'Torch: Off';
     $('btnTorch').classList.remove('active-toggle');
 
-    // Enable controls
     $('btnFlipCam').disabled = false;
     $('btnMirror').disabled = false;
     $('btnWakeLock').disabled = !('wakeLock' in navigator);
     $('btnStopCam').disabled = false;
     $('btnCreateOffer').disabled = false;
 
-    // Replace tracks on existing peer connection if active
+    // Hot-swap tracks on active PeerJS calls
+    activeCalls.forEach(call => {
+      const pc = call.peerConnection;
+      if (!pc) return;
+      const senders = pc.getSenders();
+      if (vTrack) {
+        const vs = senders.find(sn => sn.track && sn.track.kind === 'video');
+        if (vs) vs.replaceTrack(vTrack).catch(() => {});
+      }
+      if (aTracks[0]) {
+        const as = senders.find(sn => sn.track && sn.track.kind === 'audio');
+        if (as) as.replaceTrack(aTracks[0]).catch(() => {});
+      }
+    });
+
+    // Hot-swap tracks on manual fallback PC if active
     if (camPC) {
       const senders = camPC.getSenders();
       if (vTrack) {
@@ -788,6 +960,7 @@
     }
 
     setStatus('Camera active', 'live');
+    startCamSignaling(false);
   }
 
   function stopCameraTracksOnly() {
@@ -798,19 +971,21 @@
   }
 
   async function stopAllCamera() {
-    if (camPC) {
-      camPC.close();
-      camPC = null;
-    }
+    destroyCamPeer();
+    if (camPC) { camPC.close(); camPC = null; }
     stopCameraTracksOnly();
     if (wakeLock) {
       try { await wakeLock.release(); } catch {}
       wakeLock = null;
     }
+    camCode = '';
+    $('camRoomCode').textContent = '------';
+    $('btnCopyRoomCode').disabled = true;
+    $('btnCopyShareLink').disabled = true;
+    $('btnNewRoomCode').disabled = true;
     $('localVideo').srcObject = null;
     $('localPlaceholder').classList.remove('hidden');
     $('localResBadge').textContent = 'Off';
-    $('localConnBadge').textContent = 'No viewer';
     $('btnFlipCam').disabled = true;
     $('btnMuteMic').disabled = true;
     $('btnTorch').disabled = true;
@@ -895,46 +1070,139 @@
     }
   });
 
-  // Camera WebRTC Offer
+  // === PEERJS AUTO-PAIRING (VIEWER) ===
+  function attachRemoteStream(stream, peerConnForStats) {
+    const rv = $('remoteVideo');
+    if (rv.srcObject !== stream) rv.srcObject = stream;
+    $('remotePlaceholder').classList.add('hidden');
+    $('btnRemoteMute').disabled = false;
+    $('btnSnapshot').disabled = false;
+    $('btnFullscreen').disabled = false;
+    $('btnDisconnectViewer').disabled = false;
+    setStatus('Receiving stream', 'live');
+    startStatsLoop(peerConnForStats);
+  }
+
+  function connectByCode() {
+    const code = $('viewerCodeInput').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 4) {
+      toast('Enter the 6-character code from your phone');
+      return;
+    }
+    if (typeof window.Peer === 'undefined') {
+      toast('Signaling library unavailable — use Offline Manual Pairing below');
+      return;
+    }
+
+    disconnectViewer();
+    setStatus('Connecting...', 'wait');
+    $('btnDisconnectViewer').disabled = false;
+
+    viewerPeer = new Peer();
+    viewerPeer.on('open', () => {
+      viewerConn = viewerPeer.connect(PREFIX + code);
+      viewerConn.on('open', () => {
+        viewerConn.send({ type: 'watch' });
+        toast('Waiting for phone video stream...');
+      });
+      viewerConn.on('error', (err) => {
+        toast('Could not reach camera: ' + (err.message || err.type));
+        setStatus('Connection failed', 'err');
+      });
+    });
+
+    viewerPeer.on('call', (call) => {
+      viewerCall = call;
+      call.answer();
+      call.on('stream', (remoteStream) => {
+        attachRemoteStream(remoteStream, call.peerConnection);
+        toast('Connected to camera!');
+      });
+      call.on('close', () => {
+        setStatus('Disconnected', 'err');
+        toast('Camera stream ended');
+      });
+      call.on('error', () => {
+        setStatus('Stream error', 'err');
+      });
+    });
+
+    viewerPeer.on('error', (err) => {
+      toast('Could not connect: ' + (err.message || err.type));
+      setStatus('Not found', 'err');
+    });
+  }
+
+  $('btnQuickConnect').addEventListener('click', connectByCode);
+  $('viewerCodeInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') connectByCode();
+  });
+
+  // === OFFLINE MANUAL FALLBACK (SDP) ===
+  function encodeSDP(desc) {
+    return btoa(unescape(encodeURIComponent(JSON.stringify({
+      type: desc.type,
+      sdp: desc.sdp
+    }))));
+  }
+
+  function decodeSDP(code) {
+    const cleaned = code.trim().replace(/\s+/g, '');
+    const json = decodeURIComponent(escape(atob(cleaned)));
+    const obj = JSON.parse(json);
+    if (!obj.type || !obj.sdp) throw new Error('Invalid code');
+    return obj;
+  }
+
+  function waitForIceComplete(pc, timeoutMs = 4000) {
+    if (pc.iceGatheringState === 'complete') return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, timeoutMs);
+      function onState() {
+        if (pc.iceGatheringState === 'complete') {
+          clearTimeout(timer);
+          pc.removeEventListener('icegatheringstatechange', onState);
+          resolve();
+        }
+      }
+      pc.addEventListener('icegatheringstatechange', onState);
+    });
+  }
+
+  function getIceConfig(useStun) {
+    return useStun
+      ? { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+      : { iceServers: [] };
+  }
+
   $('btnCreateOffer').addEventListener('click', async () => {
     if (!localStream) return;
     if (camPC) { camPC.close(); camPC = null; }
-
     try {
       camPC = new RTCPeerConnection(getIceConfig($('useStunCam').checked));
       localStream.getTracks().forEach(t => camPC.addTrack(t, localStream));
-
       camPC.onconnectionstatechange = () => {
         if (!camPC) return;
         const st = camPC.connectionState;
         if (st === 'connected') {
-          $('localConnBadge').textContent = 'Streaming live';
+          $('localConnBadge').textContent = '1 viewer live';
           setStatus('Streaming live', 'live');
           toast('Viewer connected!');
-        } else if (st === 'connecting') {
-          $('localConnBadge').textContent = 'Connecting...';
-          setStatus('Connecting', 'wait');
         } else if (st === 'disconnected' || st === 'failed' || st === 'closed') {
-          $('localConnBadge').textContent = 'Disconnected';
+          updateViewerCount();
           setStatus('Camera active', 'wait');
         }
       };
-
-      setStatus('Creating offer...', 'wait');
       const offer = await camPC.createOffer();
       await camPC.setLocalDescription(offer);
       await waitForIceComplete(camPC);
-
       $('offerOut').value = encodeSDP(camPC.localDescription);
       $('btnCopyOffer').disabled = false;
       $('btnPasteAnswer').disabled = false;
       $('btnAcceptAnswer').disabled = false;
-      $('localConnBadge').textContent = 'Waiting for answer';
-      setStatus('Ready to pair', 'wait');
-      toast('Offer ready — copy it to your Viewer');
+      toast('Manual offer ready');
     } catch (err) {
       toast('Failed to create offer: ' + (err.message || err.name));
-      setStatus('Error', 'err');
     }
   });
 
@@ -942,85 +1210,42 @@
   $('btnPasteAnswer').addEventListener('click', () => pasteInto($('answerIn')));
 
   $('btnAcceptAnswer').addEventListener('click', async () => {
-    if (!camPC) {
-      toast('Generate an Offer Code first');
-      return;
-    }
+    if (!camPC) { toast('Generate an Offer Code first'); return; }
     const raw = $('answerIn').value.trim();
-    if (!raw) {
-      toast('Paste the Viewer Answer Code first');
-      return;
-    }
+    if (!raw) { toast('Paste the Viewer Answer Code first'); return; }
     try {
-      const desc = decodeSDP(raw);
-      await camPC.setRemoteDescription(new RTCSessionDescription(desc));
+      await camPC.setRemoteDescription(new RTCSessionDescription(decodeSDP(raw)));
       setStatus('Connecting...', 'wait');
-      toast('Connecting to viewer...');
     } catch (err) {
       toast('Invalid answer code: ' + (err.message || err.name));
     }
   });
 
-  // Viewer WebRTC Answer
   $('btnPasteOffer').addEventListener('click', () => pasteInto($('offerIn')));
   $('btnCopyAnswer').addEventListener('click', () => copyText($('answerOut').value));
 
   $('btnCreateAnswer').addEventListener('click', async () => {
     const raw = $('offerIn').value.trim();
-    if (!raw) {
-      toast('Paste the Camera Offer Code first');
-      return;
-    }
-
+    if (!raw) { toast('Paste the Camera Offer Code first'); return; }
     disconnectViewer();
-
     try {
-      const offerDesc = decodeSDP(raw);
       viewerPC = new RTCPeerConnection(getIceConfig($('useStunViewer').checked));
-
-      viewerPC.ontrack = (ev) => {
-        const rv = $('remoteVideo');
-        if (rv.srcObject !== ev.streams[0]) {
-          rv.srcObject = ev.streams[0];
-        }
-        $('remotePlaceholder').classList.add('hidden');
-        $('btnRemoteMute').disabled = false;
-        $('btnSnapshot').disabled = false;
-        $('btnFullscreen').disabled = false;
-        startStatsLoop();
-      };
-
-      viewerPC.onconnectionstatechange = () => {
-        if (!viewerPC) return;
-        const st = viewerPC.connectionState;
-        if (st === 'connected') {
-          setStatus('Receiving stream', 'live');
-          toast('Connected to camera!');
-        } else if (st === 'connecting') {
-          setStatus('Connecting...', 'wait');
-        } else if (st === 'disconnected' || st === 'failed' || st === 'closed') {
-          setStatus('Disconnected', 'err');
-        }
-      };
-
-      setStatus('Generating answer...', 'wait');
-      await viewerPC.setRemoteDescription(new RTCSessionDescription(offerDesc));
+      viewerPC.ontrack = (ev) => attachRemoteStream(ev.streams[0], viewerPC);
+      await viewerPC.setRemoteDescription(new RTCSessionDescription(decodeSDP(raw)));
       const answer = await viewerPC.createAnswer();
       await viewerPC.setLocalDescription(answer);
       await waitForIceComplete(viewerPC);
-
       $('answerOut').value = encodeSDP(viewerPC.localDescription);
       $('btnCopyAnswer').disabled = false;
       $('btnDisconnectViewer').disabled = false;
-      setStatus('Copy answer back', 'wait');
-      toast('Answer ready — copy it back to your Phone');
+      toast('Manual answer ready — copy back to phone');
     } catch (err) {
       toast('Invalid offer code: ' + (err.message || err.name));
-      setStatus('Error', 'err');
     }
   });
 
-  function startStatsLoop() {
+  // === VIEWER STATS & TOOLS ===
+  function startStatsLoop(pcRef) {
     clearInterval(statsTimer);
     lastFrames = 0;
     lastTime = performance.now();
@@ -1029,9 +1254,9 @@
       if (rv.videoWidth && rv.videoHeight) {
         $('remoteResBadge').textContent = `${rv.videoWidth}×${rv.videoHeight}`;
       }
-      if (!viewerPC) return;
+      if (!pcRef || typeof pcRef.getStats !== 'function') return;
       try {
-        const stats = await viewerPC.getStats();
+        const stats = await pcRef.getStats();
         stats.forEach(report => {
           if (report.type === 'inbound-rtp' && report.kind === 'video') {
             const now = performance.now();
@@ -1052,10 +1277,10 @@
   function disconnectViewer() {
     clearInterval(statsTimer);
     statsTimer = null;
-    if (viewerPC) {
-      viewerPC.close();
-      viewerPC = null;
-    }
+    if (viewerCall) { try { viewerCall.close(); } catch {} viewerCall = null; }
+    if (viewerConn) { try { viewerConn.close(); } catch {} viewerConn = null; }
+    if (viewerPeer) { try { viewerPeer.destroy(); } catch {} viewerPeer = null; }
+    if (viewerPC) { try { viewerPC.close(); } catch {} viewerPC = null; }
     $('remoteVideo').srcObject = null;
     $('remotePlaceholder').classList.remove('hidden');
     $('remoteResBadge').textContent = 'Waiting';
@@ -1107,6 +1332,13 @@
       toast('Fullscreen unavailable in this view');
     }
   });
+
+  // Auto-open Viewer tab if #cam=CODE is in the URL
+  const match = window.location.hash.match(/cam=([A-Z0-9]{4,8})/i);
+  if (match) {
+    switchTab('viewer');
+    $('viewerCodeInput').value = match[1].toUpperCase();
+  }
 })();
 </script>
 </body>
